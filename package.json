@@ -1,0 +1,19 @@
+{
+  "name": "demo-coach",
+  "version": "0.1.0",
+  "description": "Sendet Nachrichten als demo-coach Slack-Bot (chat.postMessage via Bot-Token)",
+  "type": "module",
+  "bin": {
+    "demo-coach-post": "bin/post.js"
+  },
+  "scripts": {
+    "post": "node bin/post.js",
+    "test:auth": "node bin/auth-test.js"
+  },
+  "dependencies": {
+    "@slack/web-api": "^7.8.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
