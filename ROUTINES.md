@@ -42,6 +42,36 @@ Die ID eines Kanals findest du in Slack über **Kanalname → Channel-Details �
 unten „Channel-ID"**, oder per `node bin/auth-test.js` ist zumindest Token &
 Bot bestätigt.
 
+## Routine 1 – Demo-Briefing (geplante Erinnerung)
+
+Diese Routine nutzt bereits das Bot-Token via `chat.scheduleMessage`. Das eigentliche
+Problem: Der Agent greift gelegentlich doch zum **Slack-Connector** (MCP-Tool), und
+der postet zwangsläufig in deinem Namen. Zwei Anpassungen beheben das zuverlässig:
+
+1. **Schritt 4c** durch den Skript-Aufruf ersetzen (mit Validierung statt rohem curl):
+
+   ```text
+   c. Plane die Nachricht als Bot über das Skript im Repo demo-coach. Berechne
+      post_at = Demo-Start minus 15 Minuten als Unix-Timestamp (Sekunden) und rufe auf:
+
+         node bin/schedule.js "C0B9ZGCBMFU" "<UNIX_TS>" "<NACHRICHT>"
+
+      Das Repo ist in dieser Session bereits ausgecheckt, kein npm install nötig.
+      Das Bot-Token kommt aus SLACK_BOT_TOKEN. Mehrzeilige Nachricht als EIN
+      Argument in Anführungszeichen übergeben.
+   d. Gibt das Skript keinen Erfolg ("✅ ...") zurück, melde mir den Fehlercode aus
+      der Ausgabe.
+   ```
+
+2. **Neue Regel** am Ende des Prompts ergänzen (verhindert den Connector):
+
+   ```text
+   WICHTIG: Sende/plane NIE über den Slack-Connector bzw. Slack-MCP-Tools
+   (z. B. slack_send_message / slack_schedule_message) – diese posten in MEINEM
+   Namen. Ausschließlich das Bot-Skript node bin/schedule.js verwenden, damit die
+   Nachricht als Bot demo-coach erscheint.
+   ```
+
 ## Checkliste pro Routine
 
 - [ ] Routine 1: Versand-Schritt im Prompt durch obigen Baustein ersetzt, Kanal-ID gesetzt

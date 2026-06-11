@@ -81,3 +81,35 @@ export async function postMessage({ channel, text, blocks, threadTs, token } = {
     token ?? getBotToken()
   );
 }
+
+/**
+ * Plant eine Nachricht als Bot für einen späteren Zeitpunkt (chat.scheduleMessage).
+ *
+ * @param {object} opts
+ * @param {string} opts.channel  Kanal-ID (z. B. C0123...) oder Name (#demo-coach-deko)
+ * @param {string} opts.text     Nachrichtentext
+ * @param {number} opts.postAt   Unix-Timestamp (Sekunden), wann gepostet werden soll
+ * @param {Array}  [opts.blocks] Optionale Block-Kit Blöcke
+ * @param {string} [opts.token]
+ * @returns {Promise<object>} Slack chat.scheduleMessage Antwort
+ */
+export async function scheduleMessage({ channel, text, postAt, blocks, token } = {}) {
+  if (!channel) throw new Error("channel fehlt.");
+  if (!text && !blocks) throw new Error("text oder blocks muss gesetzt sein.");
+  const ts = Number(postAt);
+  if (!Number.isFinite(ts)) throw new Error("postAt muss ein Unix-Timestamp (Sekunden) sein.");
+  if (ts <= Math.floor(Date.now() / 1000)) {
+    throw new Error("postAt liegt in der Vergangenheit – Slack lehnt das ab.");
+  }
+
+  return slackApi(
+    "chat.scheduleMessage",
+    {
+      channel,
+      post_at: ts,
+      ...(text ? { text } : {}),
+      ...(blocks ? { blocks } : {}),
+    },
+    token ?? getBotToken()
+  );
+}
