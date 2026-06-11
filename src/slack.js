@@ -1,13 +1,20 @@
-import { WebClient } from "@slack/web-api";
+/**
+ * Slack-Anbindung für den demo-coach Bot – ganz ohne externe Dependencies.
+ * Nutzt Node's eingebautes fetch (Node >= 18) und ruft die Slack Web API
+ * direkt auf. Dadurch läuft das Skript in frischen/ephemeren Containern
+ * (z. B. geplante Claude-Code-Web-Sessions) sofort, ohne `npm install`.
+ */
+
+const SLACK_API = "https://slack.com/api";
 
 /**
- * Erstellt einen Slack-WebClient mit dem Bot-Token der demo-coach App.
+ * Liefert das Bot-Token und validiert es grob.
  *
  * WICHTIG: Es muss ein BOT-Token (xoxb-...) sein, kein User-Token (xoxp-...).
  * Nur ein Bot-Token sorgt dafür, dass Nachrichten als "demo-coach" (App)
  * erscheinen und nicht im Namen eines Users.
  */
-export function createSlackClient(token = process.env.SLACK_BOT_TOKEN) {
+export function getBotToken(token = process.env.SLACK_BOT_TOKEN) {
   if (!token) {
     throw new Error(
       "SLACK_BOT_TOKEN ist nicht gesetzt. Lege das Bot-Token (xoxb-...) der " +
@@ -20,7 +27,32 @@ export function createSlackClient(token = process.env.SLACK_BOT_TOKEN) {
         "in deinem Namen gepostet. Bitte das Bot-Token (xoxb-...) verwenden."
     );
   }
-  return new WebClient(token);
+  return token;
+}
+
+/**
+ * Ruft eine Slack-Web-API-Methode auf und wirft bei ok:false einen Fehler.
+ * @param {string} method z. B. "chat.postMessage" oder "auth.test"
+ * @param {object} payload JSON-Body
+ * @param {string} [token]
+ */
+export async function slackApi(method, payload = {}, token = getBotToken()) {
+  const res = await fetch(`${SLACK_API}/${method}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json; charset=utf-8",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await res.json();
+  if (!data.ok) {
+    const err = new Error(`Slack-API-Fehler bei ${method}: ${data.error}`);
+    err.data = data;
+    throw err;
+  }
+  return data;
 }
 
 /**
@@ -31,19 +63,21 @@ export function createSlackClient(token = process.env.SLACK_BOT_TOKEN) {
  * @param {string} opts.text     Nachrichtentext
  * @param {Array}  [opts.blocks] Optionale Block-Kit Blöcke
  * @param {string} [opts.threadTs] Optionale Thread-Timestamp, um in einem Thread zu antworten
- * @param {WebClient} [opts.client]
- * @returns {Promise<import("@slack/web-api").ChatPostMessageResponse>}
+ * @param {string} [opts.token]
+ * @returns {Promise<object>} Slack chat.postMessage Antwort
  */
-export async function postMessage({ channel, text, blocks, threadTs, client } = {}) {
+export async function postMessage({ channel, text, blocks, threadTs, token } = {}) {
   if (!channel) throw new Error("channel fehlt.");
   if (!text && !blocks) throw new Error("text oder blocks muss gesetzt sein.");
 
-  const slack = client ?? createSlackClient();
-
-  return slack.chat.postMessage({
-    channel,
-    text,
-    ...(blocks ? { blocks } : {}),
-    ...(threadTs ? { thread_ts: threadTs } : {}),
-  });
+  return slackApi(
+    "chat.postMessage",
+    {
+      channel,
+      ...(text ? { text } : {}),
+      ...(blocks ? { blocks } : {}),
+      ...(threadTs ? { thread_ts: threadTs } : {}),
+    },
+    token ?? getBotToken()
+  );
 }
