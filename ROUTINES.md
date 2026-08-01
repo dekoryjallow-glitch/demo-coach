@@ -1,81 +1,63 @@
-# Anpassung der geplanten Web-Routinen
+# Using Demo Coach in automated routines
 
-Beide demo-coach-Routinen laufen als geplante **Claude-Code-Web-Sessions**.
-Bisher posten sie ihr Ergebnis über den Claude-Slack-Connector → die Nachricht
-erscheint dann unter **deinem** Namen. Damit sie als **Bot** posten, muss der
-Versand-Schritt im Routine-Prompt durch einen Aufruf dieses Skripts ersetzt
-werden.
+This guide shows how an automated workflow can send or schedule a Slack message through the Demo Coach bot utility instead of a user-based Slack connector.
 
-## Was im Routine-Prompt geändert wird
+## Prerequisites
 
-**Vorher** (typische Formulierung im Routine-Prompt):
+- The repository is available to the automation.
+- Node.js 18 or newer is installed.
+- `SLACK_BOT_TOKEN` is available as an environment variable.
+- The bot is invited to the destination channel.
+- The destination channel ID is known.
 
-> „… und poste die Zusammenfassung in den Kanal #… auf Slack."
+## Send immediately
 
-**Nachher** – stattdessen diesen Baustein in den Routine-Prompt einsetzen:
+Add an explicit delivery instruction to the automation:
 
 ```text
-Poste das Ergebnis NICHT über den Slack-Connector (das würde es in meinem
-Namen senden). Sende es stattdessen als Bot über das Skript im Repo demo-coach:
+Send the final result through the Demo Coach bot utility:
 
-  node bin/post.js "<KANAL-ID>" "<DEINE NACHRICHT>"
+  node bin/post.js "C0123456789" "<FINAL MESSAGE>"
 
-Das Repo ist in dieser Session bereits ausgecheckt, ein npm install ist NICHT
-nötig (null Dependencies). Das Bot-Token liegt in der Umgebungsvariable
-SLACK_BOT_TOKEN. Mehrzeilige Texte als ein Argument in Anführungszeichen
-übergeben. Bei Fehler den Slack-Fehlercode aus der Ausgabe melden.
+Do not use a user-based Slack connector for the final delivery.
+The bot token is read from the SLACK_BOT_TOKEN environment variable.
+If Slack rejects the request, return the Slack error code.
 ```
 
-> Tipp: Falls der Text Anführungszeichen/Sonderzeichen enthält, lieber in eine
-> Datei schreiben und so senden:
-> `node bin/post.js "<KANAL-ID>" "$(cat summary.txt)"`
+Replace `C0123456789` with the destination channel ID.
 
-## Kanal-IDs
+## Schedule a message
 
-Pro Routine die Ziel-Kanal-ID eintragen. Bekannt:
+For workflows that use the included scheduling command:
 
-| Kanal              | ID            |
-| ------------------ | ------------- |
-| `#demo-coach-deko` | `C0B9ZGCBMFU` |
+```text
+Calculate the intended delivery time as a Unix timestamp in seconds and run:
 
-Die ID eines Kanals findest du in Slack über **Kanalname → Channel-Details →
-unten „Channel-ID"**, oder per `node bin/auth-test.js` ist zumindest Token &
-Bot bestätigt.
+  node bin/schedule.js "C0123456789" "<UNIX_TIMESTAMP>" "<FINAL MESSAGE>"
 
-## Routine 1 – Demo-Briefing (geplante Erinnerung)
+Use only the Demo Coach bot utility for delivery.
+If scheduling fails, return the Slack error code.
+```
 
-Diese Routine nutzt bereits das Bot-Token via `chat.scheduleMessage`. Das eigentliche
-Problem: Der Agent greift gelegentlich doch zum **Slack-Connector** (MCP-Tool), und
-der postet zwangsläufig in deinem Namen. Zwei Anpassungen beheben das zuverlässig:
+## Recommended automation rule
 
-1. **Schritt 4c** durch den Skript-Aufruf ersetzen (mit Validierung statt rohem curl):
+Include a clear delivery boundary in every routine:
 
-   ```text
-   c. Plane die Nachricht als Bot über das Skript im Repo demo-coach. Berechne
-      post_at = Demo-Start minus 15 Minuten als Unix-Timestamp (Sekunden) und rufe auf:
+```text
+The workflow may use connected tools to research and prepare the result.
+For the final Slack delivery, use only the Demo Coach bot utility.
+Never expose SLACK_BOT_TOKEN in output, files, logs or prompts.
+```
 
-         node bin/schedule.js "C0B9ZGCBMFU" "<UNIX_TS>" "<NACHRICHT>"
+## Verification checklist
 
-      Das Repo ist in dieser Session bereits ausgecheckt, kein npm install nötig.
-      Das Bot-Token kommt aus SLACK_BOT_TOKEN. Mehrzeilige Nachricht als EIN
-      Argument in Anführungszeichen übergeben.
-   d. Gibt das Skript keinen Erfolg ("✅ ...") zurück, melde mir den Fehlercode aus
-      der Ausgabe.
-   ```
+- [ ] `node bin/auth-test.js` confirms the expected bot identity
+- [ ] The target is a Slack channel ID, not an ambiguous channel name
+- [ ] The bot is a member of the destination channel
+- [ ] The token has only the required scopes
+- [ ] A test message succeeds before enabling a schedule
+- [ ] Errors are reported without printing the token
 
-2. **Neue Regel** am Ende des Prompts ergänzen (verhindert den Connector):
+## Security notes
 
-   ```text
-   WICHTIG: Sende/plane NIE über den Slack-Connector bzw. Slack-MCP-Tools
-   (z. B. slack_send_message / slack_schedule_message) – diese posten in MEINEM
-   Namen. Ausschließlich das Bot-Skript node bin/schedule.js verwenden, damit die
-   Nachricht als Bot demo-coach erscheint.
-   ```
-
-## Checkliste pro Routine
-
-- [ ] Routine 1: Versand-Schritt im Prompt durch obigen Baustein ersetzt, Kanal-ID gesetzt
-- [ ] Routine 2: Versand-Schritt im Prompt durch obigen Baustein ersetzt, Kanal-ID gesetzt
-- [ ] Repo `demo-coach` (Branch mit diesem Skript) ist die Quelle der jeweiligen Routine
-- [ ] `SLACK_BOT_TOKEN` ist in der Routine-Umgebung gesetzt (bereits der Fall)
-- [ ] Bot `demo-coach` ist in jeden Ziel-Kanal eingeladen (`/invite @demo-coach`)
+The bot token must stay outside the repository. Store it in the secret-management feature of the automation environment and rotate it immediately if it is exposed.
